@@ -1,0 +1,72 @@
+#cloud-config
+ssh_pwauth: false
+disable_root: true
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-oci-service-starter.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      PubkeyAuthentication yes
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitEmptyPasswords no
+      PermitRootLogin no
+      MaxAuthTries 3
+      LoginGraceTime 30
+
+  - path: /opt/oci-service-starter/compose.yaml
+    owner: root:root
+    permissions: "0644"
+    content: |
+      services:
+        caddy:
+          image: caddy:2.11.9-alpine
+          restart: unless-stopped
+          ports:
+            - "80:80"
+            - "443:443"
+          volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy_data:/data
+            - caddy_config:/config
+          networks:
+            - service
+
+      volumes:
+        caddy_data:
+        caddy_config:
+
+      networks:
+        service:
+          name: oci-service
+
+  - path: /opt/oci-service-starter/Caddyfile
+    owner: root:root
+    permissions: "0644"
+    content: |
+      :80 {
+        respond /health "ok" 200
+        respond "OCI Service Starter is ready" 200
+      }
+
+runcmd:
+  - |
+    set -eu
+    systemctl restart ssh
+    # The Reserved Public IP is attached after the instance and its primary VNIC exist.
+    for attempt in $(seq 1 60); do
+      if timeout 5 bash -c 'exec 3<>/dev/tcp/ports.ubuntu.com/443'; then
+        break
+      fi
+      if [ "$attempt" -eq 60 ]; then
+        echo "Reserved Public IP did not provide internet access within 10 minutes" >&2
+        exit 1
+      fi
+      sleep 5
+    done
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get -o Acquire::Retries=5 update
+    apt-get -o Acquire::Retries=5 install -y docker.io docker-compose-v2
+    systemctl enable --now docker
+    docker compose --project-directory /opt/oci-service-starter -f /opt/oci-service-starter/compose.yaml up -d

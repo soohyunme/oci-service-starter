@@ -1,0 +1,13 @@
+# Root Compartment: use the tenancy OCID from the selected OCI profile.
+# Dedicated Compartment: use an existing compartment OCID instead.
+oci_profile    = "DEFAULT"
+region         = "ap-seoul-1"
+compartment_id = "replace-with-tenancy-or-compartment-ocid"
+
+instance_shape       = "VM.Standard.A1.Flex"
+instance_ocpus       = 2
+instance_memory_gbs  = 12
+boot_volume_size_gbs = 100
+
+ssh_public_key_path  = "~/.ssh/id_ed25519.pub"
+ssh_private_key_path = "~/.ssh/id_ed25519"

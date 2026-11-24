@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OCI Service Starter 아키텍처</title>
+  <style>
+    :root {
+      --ink: #14171f;
+      --muted: #667085;
+      --line: #d8dce5;
+      --canvas: #f6f5f2;
+      --paper: #ffffff;
+      --oracle: #c74634;
+      --oracle-soft: #fbefec;
+      --external: #f0f2f5;
+      --external-line: #667085;
+      --network: #edf5ff;
+      --network-line: #2f6fae;
+      --compute: #fff2e8;
+      --compute-line: #b85f22;
+      --control: #eaf0f8;
+      --control-line: #53759c;
+      --runtime: #eaf5f1;
+      --runtime-line: #3e806d;
+      --shadow: 0 18px 54px rgb(27 31 39 / 8%);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 1600px;
+      height: 1000px;
+      margin: 0;
+      overflow: hidden;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+    }
+    body { padding: 52px 60px; }
+    h1, h2, h3, p { margin: 0; }
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      height: 72px;
+      margin-bottom: 26px;
+    }
+    h1 { font-size: 36px; line-height: 1; letter-spacing: -0.045em; }
+    .subtitle { margin-top: 11px; color: var(--muted); font-size: 16px; }
+    .legend { display: flex; gap: 20px; color: var(--muted); font-size: 13px; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--external-line); }
+    .legend .network { background: var(--network-line); }
+    .legend .compute-dot { background: var(--compute-line); }
+    .legend .runtime { background: var(--runtime-line); }
+    .provisioning {
+      display: grid;
+      grid-template-columns: 170px 1fr;
+      align-items: center;
+      min-height: 164px;
+      padding: 26px 30px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .section-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .section-label strong {
+      display: block;
+      margin-top: 8px;
+      color: var(--ink);
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      text-transform: none;
+    }
+    .control-flow {
+      display: grid;
+      grid-template-columns: 1fr 72px 1.2fr 72px 1fr 72px 1.25fr;
+      align-items: center;
+    }
+    .box {
+      min-width: 0;
+      padding: 18px 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+    }
+    .box.control { border-color: #c9d5e3; background: var(--control); }
+    .box.oracle { border-color: #e2aaa2; background: var(--oracle-soft); }
+    .box-title { display: block; font-size: 17px; font-weight: 750; letter-spacing: -0.025em; }
+    .box-detail { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .arrow {
+      display: grid;
+      justify-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
+    .arrow::after {
+      content: "";
+      width: 42px;
+      height: 10px;
+      background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 10'%3E%3Cpath d='M0 5h38M33 1l5 4-5 4' fill='none' stroke='%239398a3' stroke-width='1.6'/%3E%3C/svg%3E");
+    }
+    .runtime-area {
+      position: relative;
+      height: 622px;
+      margin-top: 24px;
+      padding: 28px 30px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .runtime-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .runtime-heading h2 { font-size: 21px; letter-spacing: -0.025em; }
+    .runtime-heading p { color: var(--muted); font-size: 13px; }
+    .runtime-canvas { position: relative; height: 520px; }
+    .outside {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 235px;
+      display: grid;
+      grid-template-rows: repeat(3, 112px);
+      align-content: space-between;
+      padding: 26px 0;
+      z-index: 2;
+    }
+    .source {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fcfcfb;
+    }
+    .source-icon {
+      display: grid;
+      flex: 0 0 42px;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--external);
+      color: var(--external-line);
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .source.registry .source-icon,
+    .source.admin .source-icon { background: var(--external); color: var(--external-line); }
+    .oci-boundary {
+      position: absolute;
+      inset: 0 0 0 315px;
+      padding: 22px;
+      border: 2px solid #d88d82;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #fffafa 0%, #fffdfc 100%);
+      z-index: 1;
+    }
+    .oci-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 34px;
+      margin-bottom: 12px;
+    }
+    .oci-header h3 { font-size: 19px; letter-spacing: -0.02em; }
+    .oci-header h3 span { color: var(--oracle); }
+    .oci-header-tags { display: flex; align-items: center; gap: 8px; }
+    .managed-tag {
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--oracle-soft);
+      color: #9e392b;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .scope-tag {
+      padding: 6px 11px;
+      border: 1px solid #c9d5e3;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .vcn {
+      height: 426px;
+      padding: 18px;
+      border: 1px solid #bdd2e8;
+      border-radius: 16px;
+      background: var(--network);
+    }
+    .vcn-label, .subnet-label {
+      color: var(--network-line);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .resource-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .resource-label::before {
+      content: "OCI RESOURCE";
+      padding: 3px 6px;
+      border-radius: 5px;
+      background: var(--oracle-soft);
+      color: var(--oracle);
+      font-size: 9px;
+      letter-spacing: 0.06em;
+    }
+    .resource-label.network-label::before {
+      content: "OCI NETWORK";
+      background: #dcecff;
+      color: var(--network-line);
+    }
+    .network-grid {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 18px;
+      height: 366px;
+      margin-top: 12px;
+    }
+    .edge-stack { display: grid; grid-template-rows: repeat(3, 1fr); gap: 10px; }
+    .edge-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      padding: 14px 16px;
+      border: 1px solid #b7cfe7;
+      border-radius: 14px;
+      background: #f8fbff;
+    }
+    .edge-card::after {
+      content: "OCI";
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      color: var(--network-line);
+      font-size: 9px;
+      font-weight: 800;
+    }
+    .edge-card.security { border-color: #b7cfe7; background: #f8fbff; }
+    .ports { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 12px; }
+    .ports span {
+      padding: 4px 3px;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--network-line);
+      font-size: 11px;
+      font-weight: 750;
+      text-align: center;
+    }
+    .subnet {
+      padding: 16px;
+      border: 1px dashed #aabbd0;
+      border-radius: 14px;
+      background: #f8fbff;
+    }
+    .compute {
+      height: 316px;
+      margin-top: 10px;
+      padding: 16px;
+      border: 1px solid #e4b58f;
+      border-radius: 14px;
+      background: var(--compute);
+    }
+    .compute-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #d5e6e0;
+    }
+    .compute-header strong { font-size: 17px; }
+    .compute-header span { color: var(--muted); font-size: 12px; }
+    .compute-meta { display: flex; align-items: center; gap: 10px; }
+    .compute-meta .network-tag {
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: #dcecff;
+      color: var(--network-line);
+      font-weight: 750;
+    }
+    .compute-meta .resource-tag {
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: #ffe1c9;
+      color: var(--compute-line);
+      font-weight: 750;
+    }
+    .runtime-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      color: #356c5c;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .runtime-strip strong {
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: var(--runtime);
+      color: var(--runtime-line);
+      font-size: 9px;
+      letter-spacing: 0.06em;
+    }
+    .service-flow {
+      display: grid;
+      grid-template-columns: 1fr 38px 1fr 38px 1.3fr;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .service-flow .arrow::after { width: 26px; }
+    .service-box {
+      min-height: 92px;
+      padding: 15px;
+      border: 1px solid #c8ddd6;
+      border-radius: 12px;
+      background: var(--paper);
+    }
+    .apps { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+    .apps span {
+      padding: 7px;
+      border-radius: 7px;
+      background: var(--runtime);
+      color: #306b5a;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .compute-footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 13px; }
+    .footer-item {
+      padding: 11px 13px;
+      border-radius: 9px;
+      background: #e6f2ee;
+      color: #356c5c;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .footer-item.resource {
+      background: #ffe1c9;
+      color: var(--compute-line);
+    }
+    .connections {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .connections path { fill: none; stroke: #9298a3; stroke-width: 2; }
+    .connections .runtime-line { stroke: var(--runtime-line); }
+    .connections .admin-line { stroke: var(--oracle); stroke-dasharray: 6 5; }
+    .connections text {
+      fill: var(--muted);
+      font-family: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 650;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>OCI Service Starter</h1>
+      <p class="subtitle">AI 에이전트와 구성하는 단일 Compute 기반 웹 서비스 실행 환경</p>
+    </div>
+    <div class="legend" aria-label="구성 범례">
+      <span><i></i>외부 도구·사용자</span>
+      <span><i class="network"></i>OCI Network</span>
+      <span><i class="compute-dot"></i>OCI Compute·Storage</span>
+      <span><i class="runtime"></i>Compute 내부 소프트웨어</span>
+    </div>
+  </header>
+
+  <section class="provisioning" aria-labelledby="provisioning-title">
+    <div class="section-label">Provisioning<strong id="provisioning-title">환경 구축</strong></div>
+    <div class="control-flow">
+      <div class="box"><span class="box-title">개발자</span><span class="box-detail">OCI 계정과 Key 준비</span></div>
+      <div class="arrow">요청</div>
+      <div class="box control"><span class="box-title">AI 에이전트</span><span class="box-detail">설정 확인 · Plan 설명 · 승인 확인</span></div>
+      <div class="arrow">실행</div>
+      <div class="box control"><span class="box-title">Terraform</span><span class="box-detail">검토된 변경만 적용</span></div>
+      <div class="arrow">생성</div>
+      <div class="box oracle"><span class="box-title">배포 범위 내 OCI 리소스</span><span class="box-detail">Root Compartment 기본 · Network와 Compute 생성</span></div>
+    </div>
+  </section>
+
+  <section class="runtime-area" aria-labelledby="runtime-title">
+    <div class="runtime-heading">
+      <h2 id="runtime-title">서비스 실행과 접근 경로</h2>
+      <p>Compartment는 배포 범위이며, Starter는 그 안에 7개 Terraform Resource를 생성합니다.</p>
+    </div>
+
+    <div class="runtime-canvas">
+      <div class="outside" aria-label="OCI 외부 구성">
+        <div class="source browser">
+          <span class="source-icon">W</span>
+          <span><strong class="box-title">서비스 사용자</strong><small class="box-detail">Browser</small></span>
+        </div>
+        <div class="source admin">
+          <span class="source-icon">K</span>
+          <span><strong class="box-title">관리자</strong><small class="box-detail">SSH Private Key</small></span>
+        </div>
+        <div class="source registry">
+          <span class="source-icon">R</span>
+          <span><strong class="box-title">Image Registry</strong><small class="box-detail">OCIR(OCI) 또는 GHCR · 별도 구성</small></span>
+        </div>
+      </div>
+
+      <div class="oci-boundary">
+        <div class="oci-header">
+          <h3><span>OCI Tenancy</span> · Region</h3>
+          <div class="oci-header-tags">
+            <span class="scope-tag">Root Compartment 기본 · 전용 Compartment 선택</span>
+            <span class="managed-tag">Starter 생성 · 7개</span>
+          </div>
+        </div>
+        <div class="vcn">
+          <div class="vcn-label resource-label network-label">VCN · Terraform 관리</div>
+          <div class="network-grid">
+            <div class="edge-stack">
+              <div class="edge-card">
+                <span class="box-title">Internet Gateway</span>
+                <span class="box-detail">외부 트래픽 진입과 응답 경로</span>
+              </div>
+              <div class="edge-card">
+                <span class="box-title">Route Table</span>
+                <span class="box-detail"><code>0.0.0.0/0</code> → Internet Gateway</span>
+              </div>
+              <div class="edge-card security">
+                <span class="box-title">Security List</span>
+                <span class="box-detail">Public Subnet Ingress 정책</span>
+                <div class="ports"><span>80</span><span>443</span><span>22 · Key</span></div>
+              </div>
+            </div>
+            <div class="subnet">
+              <div class="subnet-label resource-label network-label">Public Subnet</div>
+              <div class="compute">
+                <div class="compute-header">
+                  <strong>OCI Compute</strong>
+                  <div class="compute-meta">
+                    <span class="resource-tag">OCI Compute</span>
+                    <span class="network-tag">Reserved Public IPv4 · VNIC</span>
+                    <span>2 OCPU · 12GB · Boot Volume 100GB</span>
+                  </div>
+                </div>
+                <div class="runtime-strip"><strong>COMPUTE 내부 SOFTWARE</strong>Ubuntu ARM64 · Docker Engine</div>
+                <div class="service-flow">
+                  <div class="service-box">
+                    <span class="box-title">Caddy</span>
+                    <span class="box-detail">HTTP / HTTPS<br>Reverse Proxy</span>
+                  </div>
+                  <div class="arrow"></div>
+                  <div class="service-box">
+                    <span class="box-title">Docker Network</span>
+                    <span class="box-detail"><code>oci-service</code></span>
+                  </div>
+                  <div class="arrow"></div>
+                  <div class="service-box">
+                    <span class="box-title">Application Containers</span>
+                    <div class="apps"><span>App 1</span><span>App 2</span><span>API</span><span>추가 서비스</span></div>
+                  </div>
+                </div>
+                <div class="compute-footer">
+                  <div class="footer-item">Docker Compose · 실행 상태 관리</div>
+                  <div class="footer-item resource">OCI Boot Volume · 100GB</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <svg class="connections" viewBox="0 0 1420 520" aria-hidden="true">
+        <defs>
+          <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#3e806d"></path></marker>
+          <marker id="arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#c74634"></path></marker>
+        </defs>
+        <path class="runtime-line" d="M235 82H300V126H360" marker-end="url(#arrow-green)"></path>
+        <text x="266" y="70">HTTP · HTTPS</text>
+        <path class="admin-line" d="M235 260H280V170H360" marker-end="url(#arrow-red)"></path>
+        <text x="270" y="248">SSH · 22</text>
+        <path class="runtime-line" d="M235 438H250V505H1370V330H1350" marker-end="url(#arrow-green)"></path>
+        <path class="runtime-line" d="M560 126H580" marker-end="url(#arrow-green)"></path>
+      </svg>
+    </div>
+  </section>
+</body>
+</html>

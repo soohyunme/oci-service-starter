@@ -1,0 +1,26 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.token
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+# Local tooling
+.DS_Store
+.idea/
+.vscode/
+coverage/
+tmp/
